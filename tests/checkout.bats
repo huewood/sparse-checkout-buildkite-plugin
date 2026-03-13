@@ -163,3 +163,82 @@ setup() {
   unstub ssh-keyscan
   unstub git
 }
+
+@test "include_buildkite_dir disabled by default - .buildkite not added" {
+  unset BUILDKITE_PLUGIN_SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR
+  unset SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR
+
+  stub ssh-keyscan "* : echo 'keyscan'"
+  stub git "clean -ffxdq : echo 'git clean'"
+  stub git "fetch --depth 1 origin * : echo 'git fetch'"
+  stub git "sparse-checkout set default_path : echo 'git sparse-checkout'"
+  stub git "checkout * : echo 'checkout'"
+
+  run "$PWD"/hooks/checkout
+
+  assert_success
+  refute_output --partial 'Automatically including .buildkite/'
+
+  unstub ssh-keyscan
+  unstub git
+}
+
+@test "include_buildkite_dir enabled via plugin config - .buildkite prepended to paths" {
+  export BUILDKITE_PLUGIN_SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR="true"
+  unset SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR
+
+  stub ssh-keyscan "* : echo 'keyscan'"
+  stub git "clean -ffxdq : echo 'git clean'"
+  stub git "fetch --depth 1 origin * : echo 'git fetch'"
+  stub git "sparse-checkout set .buildkite default_path : echo 'git sparse-checkout with buildkite'"
+  stub git "checkout * : echo 'checkout'"
+
+  run "$PWD"/hooks/checkout
+
+  assert_success
+  assert_output --partial 'Automatically including .buildkite/'
+  assert_output --partial 'git sparse-checkout with buildkite'
+
+  unstub ssh-keyscan
+  unstub git
+}
+
+@test "include_buildkite_dir enabled via SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR env var" {
+  unset BUILDKITE_PLUGIN_SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR
+  export SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR="true"
+
+  stub ssh-keyscan "* : echo 'keyscan'"
+  stub git "clean -ffxdq : echo 'git clean'"
+  stub git "fetch --depth 1 origin * : echo 'git fetch'"
+  stub git "sparse-checkout set .buildkite default_path : echo 'git sparse-checkout with buildkite env'"
+  stub git "checkout * : echo 'checkout'"
+
+  run "$PWD"/hooks/checkout
+
+  assert_success
+  assert_output --partial 'Automatically including .buildkite/'
+  assert_output --partial 'git sparse-checkout with buildkite env'
+
+  unstub ssh-keyscan
+  unstub git
+}
+
+@test "include_buildkite_dir does not duplicate .buildkite when already in paths" {
+  export BUILDKITE_PLUGIN_SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR="true"
+  export BUILDKITE_PLUGIN_SPARSE_CHECKOUT_PATHS=".buildkite"
+  unset SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR
+
+  stub ssh-keyscan "* : echo 'keyscan'"
+  stub git "clean -ffxdq : echo 'git clean'"
+  stub git "fetch --depth 1 origin * : echo 'git fetch'"
+  stub git "sparse-checkout set .buildkite : echo 'git sparse-checkout no duplicate'"
+  stub git "checkout * : echo 'checkout'"
+
+  run "$PWD"/hooks/checkout
+
+  assert_success
+  refute_output --partial 'Automatically including .buildkite/'
+
+  unstub ssh-keyscan
+  unstub git
+}

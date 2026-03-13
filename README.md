@@ -38,6 +38,14 @@ Whether to perform aggressive repository cleanup before checkout. This option ha
 
 Use this option for pipeline upload jobs that don't need to preserve local changes.
 
+#### `include_buildkite_dir` ('true' or 'false')
+
+Whether to automatically include `.buildkite/` as a sparse checkout path. When enabled, `.buildkite/` is prepended to your configured paths so that repo-level Buildkite hooks (e.g. Docker registry login, secret setup) are always checked out. If `.buildkite` is already in your `paths` list it will not be duplicated.
+
+This can also be enabled without modifying the plugin config by setting the environment variable `SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR=true` on the agent or in the pipeline.
+
+This is opt-in (default: `false`).
+
 #### `verbose` ('true' or 'false')
 
 Enable verbose logging with bash execution tracing (`set -x`). This shows each command being executed and can help debug issues with ssh-keyscan, git operations, or other checkout problems. When enabled, you'll see detailed output including command arguments and any error messages from underlying tools.
@@ -63,6 +71,23 @@ steps:
           paths:
             - .buildkite
 ```
+
+### Including `.buildkite/` automatically
+
+To ensure repo-level hooks are always available:
+
+```yaml
+steps:
+  - label: "Build"
+    command: "make build"
+    plugins:
+      - sparse-checkout#v1.5.0:
+          paths:
+            - src
+          include_buildkite_dir: true
+```
+
+This is equivalent to listing `.buildkite` in `paths` explicitly, but makes the intent clear and prevents it being accidentally omitted.
 
 ### Unshallowing the repository
 

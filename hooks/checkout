@@ -30,6 +30,28 @@ fi
 SKIP_SSH_KEYSCAN_OPTION="$(plugin_read_config SKIP_SSH_KEYSCAN "false")"
 CLEAN_CHECKOUT_OPTION="$(plugin_read_config CLEAN_CHECKOUT "false")"
 
+# Opt-in: include .buildkite/ in sparse paths automatically.
+# Can be set via plugin config or the SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR env var.
+INCLUDE_BUILDKITE_DIR_OPTION="$(plugin_read_config INCLUDE_BUILDKITE_DIR "false")"
+if [[ "${SPARSE_CHECKOUT_INCLUDE_BUILDKITE_DIR:-}" = "true" ]]; then
+  INCLUDE_BUILDKITE_DIR_OPTION="true"
+fi
+
+if [[ "${INCLUDE_BUILDKITE_DIR_OPTION}" = "true" ]]; then
+  # Prepend .buildkite only if not already in the list
+  already_included=false
+  for path in "${CHECKOUT_PATHS[@]}"; do
+    if [[ "${path}" = ".buildkite" || "${path}" = ".buildkite/" ]]; then
+      already_included=true
+      break
+    fi
+  done
+  if [[ "${already_included}" = "false" ]]; then
+    CHECKOUT_PATHS=(".buildkite" "${CHECKOUT_PATHS[@]}")
+    log_info "Automatically including .buildkite/ in sparse paths"
+  fi
+fi
+
 if [[ "${CLEAN_CHECKOUT_OPTION}" = "true" ]]; then
   log_warning "clean_checkout is enabled - this will destroy any local changes and reset the repository state"
 fi
